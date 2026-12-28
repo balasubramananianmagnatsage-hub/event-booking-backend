@@ -1,6 +1,4 @@
-const mongoose = require('mongoose');
-const { buildRefreshTokenSchema } = require('./RefreshToken');
+const { createModel } = require('./base');
+const { buildRefreshTokenSchema, RefreshTokenModel } = require('./RefreshToken');
 
-module.exports =
-    mongoose.models.AdminRefreshToken ||
-    mongoose.model('AdminRefreshToken', buildRefreshTokenSchema('Admin'));
+module.exports = createModel('AdminRefreshToken', buildRefreshTokenSchema('Admin'), RefreshTokenModel);

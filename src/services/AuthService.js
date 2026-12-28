@@ -50,7 +50,7 @@ const register = async ({ name, email, mobile, password }, ctx) => {
     email = normalizeEmail(email);
     assertStrongPassword(password);
 
-    const existing = await User.findOne({ email });
+    const existing = await User.findByEmail(email);
     if (existing) {
         if (!existing.emailVerified) {
             throw AppError.conflict(
@@ -60,7 +60,7 @@ const register = async ({ name, email, mobile, password }, ctx) => {
         }
         throw AppError.conflict('Email is already registered', 'EMAIL_TAKEN');
     }
-    if (mobile && (await User.exists({ mobile }))) {
+    if (mobile && (await User.isMobileTaken(mobile))) {
         throw AppError.conflict('Mobile number is already registered', 'MOBILE_TAKEN');
     }
 
@@ -82,7 +82,7 @@ const register = async ({ name, email, mobile, password }, ctx) => {
 const verifyEmail = async ({ email, otp }, ctx) => {
     email = normalizeEmail(email);
 
-    const user = await User.findOne({ email });
+    const user = await User.findByEmail(email);
     if (!user) throw AppError.badRequest('Invalid or expired OTP', 'OTP_INVALID');
     if (user.emailVerified) throw AppError.badRequest('Email is already verified', 'EMAIL_ALREADY_VERIFIED');
 
@@ -101,7 +101,7 @@ const verifyEmail = async ({ email, otp }, ctx) => {
 const resendOtp = async ({ email }, ctx) => {
     email = normalizeEmail(email);
 
-    const user = await User.findOne({ email });
+    const user = await User.findByEmail(email);
     if (!user || user.emailVerified) return;
 
     const code = await OtpService.issue(email, OTP_PURPOSE.EMAIL_VERIFICATION);
@@ -111,7 +111,7 @@ const resendOtp = async ({ email }, ctx) => {
 const login = async ({ email, password }, ctx) => {
     email = normalizeEmail(email);
 
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findByEmail(email, { withPassword: true });
     const passwordMatches = await comparePassword(password, user?.password || (await getDummyHash()));
 
     if (!user || !passwordMatches) {
@@ -134,7 +134,7 @@ const loginWithGoogle = async ({ idToken }, ctx) => {
     let isNewUser = false;
 
     if (!user) {
-        user = await User.findOne({ email: profile.email });
+        user = await User.findByEmail(profile.email);
         if (user) {
             // Google has verified this email, so link the existing account to it
             user.googleId = profile.googleId;
@@ -164,7 +164,7 @@ const refreshToken = async ({ refreshToken: token }, ctx) => {
     const userId = await TokenService.consumeRefreshToken(RefreshToken, token);
 
     const user = await User.findById(userId);
-    if (!user || user.status !== USER_STATUS.ACTIVE) {
+    if (!user || !user.isActive) {
         throw AppError.unauthorized('Invalid or expired refresh token', 'REFRESH_TOKEN_INVALID');
     }
 
@@ -179,7 +179,7 @@ const logout = async ({ refreshToken: token }) => {
 const forgotPassword = async ({ email }, ctx) => {
     email = normalizeEmail(email);
 
-    const user = await User.findOne({ email });
+    const user = await User.findByEmail(email);
     if (!user) throw AppError.badRequest('No account found with this email', 'INVALID_EMAIL');
     if (user.status === USER_STATUS.BLOCKED) return;
     let code;
@@ -197,10 +197,11 @@ const resetPassword = async ({ email, otp, password }) => {
     email = normalizeEmail(email);
     assertStrongPassword(password);
 
-    const user = await User.findOne({ email });
+    const user = await User.findByEmail(email);
     if (!user) throw AppError.badRequest('Invalid  Email', 'INVALID_EMAIL');
 
-    // await OtpService.verify(email, OTP_PURPOSE.PASSWORD_RESET, otp);
+    // The code from forgot-password proves the person owns this email
+    await OtpService.verify(email, OTP_PURPOSE.PASSWORD_RESET, otp);
 
     user.password = await hashPassword(password);
     user.passwordChangedAt = passwordChangedNow();

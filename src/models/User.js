@@ -1,7 +1,7 @@
-const mongoose = require('mongoose');
+const { BaseModel, createSchema, createModel } = require('./base');
 const { USER_STATUS, AUTH_PROVIDER } = require('../constants');
 
-const userSchema = new mongoose.Schema(
+const userSchema = createSchema(
     {
         name: { type: String, required: true, trim: true, maxlength: 100 },
         email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -28,19 +28,24 @@ const userSchema = new mongoose.Schema(
         passwordChangedAt: { type: Date },
         lastLoginAt: { type: Date },
     },
-    { timestamps: true }
+    { hidden: ['password', 'googleId'] } // never sent to clients
 );
 
 userSchema.index({ mobile: 1 }, { unique: true, sparse: true });
 
-// Never send the password hash or Google id to clients
-userSchema.set('toJSON', {
-    versionKey: false,
-    transform: (_doc, ret) => {
-        delete ret.password;
-        delete ret.googleId;
-        return ret;
-    },
-});
+class UserModel extends BaseModel {
+    static findByEmail(email, { withPassword = false } = {}) {
+        const query = this.findOne({ email: String(email).trim().toLowerCase() });
+        return withPassword ? query.select('+password') : query;
+    }
 
-module.exports = mongoose.models.User || mongoose.model('User', userSchema);
+    static isMobileTaken(mobile) {
+        return this.existsBy({ mobile });
+    }
+
+    get isActive() {
+        return this.status === USER_STATUS.ACTIVE;
+    }
+}
+
+module.exports = createModel('User', userSchema, UserModel);

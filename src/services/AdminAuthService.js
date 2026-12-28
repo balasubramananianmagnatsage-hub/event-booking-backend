@@ -31,7 +31,7 @@ const assertActive = (admin) => {
 const login = async ({ email, password }, ctx) => {
     email = normalizeEmail(email);
 
-    const admin = await Admin.findOne({ email }).select('+password');
+    const admin = await Admin.findByEmail(email, { withPassword: true });
     const passwordMatches = await comparePassword(password, admin?.password || (await getDummyHash()));
 
     if (!admin || !passwordMatches) {
@@ -41,6 +41,8 @@ const login = async ({ email, password }, ctx) => {
 
     admin.lastLoginAt = new Date();
     await admin.save();
+    // Send the role's name so the panel can show it (permissions are not sent)
+    await admin.populate('role', 'name slug isActive');
 
     return { admin, ...(await issueTokens(admin, ctx)) };
 };
@@ -64,7 +66,7 @@ const logout = async ({ refreshToken: token }) => {
 const forgotPassword = async ({ email }, ctx) => {
     email = normalizeEmail(email);
 
-    const admin = await Admin.findOne({ email });
+    const admin = await Admin.findByEmail(email);
     if (!admin || admin.status !== ADMIN_STATUS.ACTIVE) return;
 
     let code;
@@ -86,7 +88,7 @@ const resetPassword = async ({ email, otp, password }) => {
     email = normalizeEmail(email);
     assertStrongPassword(password);
 
-    const admin = await Admin.findOne({ email });
+    const admin = await Admin.findByEmail(email);
     if (!admin) throw AppError.badRequest('Invalid or expired OTP', 'OTP_INVALID');
 
     await OtpService.verify(email, OTP_PURPOSE.ADMIN_PASSWORD_RESET, otp);

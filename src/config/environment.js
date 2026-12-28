@@ -11,12 +11,27 @@ const env = {
     mongodbUri: process.env.MONGODB_URI,
     corsOrigin: process.env.CORS_ORIGIN || '*',
     appName: process.env.APP_NAME || 'Event Booking',
+    // The website, for links in emails (e.g. the organiser onboarding page)
+    frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, ''),
+
+    organizer: {
+        inviteExpiresInDays: Number(process.env.ORGANIZER_INVITE_EXPIRES_IN_DAYS) || 7,
+    },
 
     jwt: {
         accessSecret: process.env.JWT_ACCESS_SECRET,
         accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
         refreshExpiresInDays: Number(process.env.JWT_REFRESH_EXPIRES_IN_DAYS) || 7,
         adminRefreshExpiresInDays: Number(process.env.JWT_ADMIN_REFRESH_EXPIRES_IN_DAYS) || 1,
+    },
+
+    // Per-IP request limits on auth routes (see config/rate-limit.js).
+    // Development defaults are loose so testing in Postman is not blocked.
+    rateLimit: {
+        enabled: process.env.RATE_LIMIT_ENABLED !== 'false',
+        // Every route's max is multiplied by this
+        multiplier: Number(process.env.RATE_LIMIT_MULTIPLIER) || (nodeEnv === 'production' ? 1 : 10),
+        window: process.env.RATE_LIMIT_WINDOW || (nodeEnv === 'production' ? '15 minutes' : '1 minute'),
     },
 
     otp: {

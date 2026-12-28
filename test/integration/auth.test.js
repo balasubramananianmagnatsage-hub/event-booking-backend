@@ -37,7 +37,7 @@ test('auth API', async (t) => {
             name: 'Jane', email, mobile: '9876543210', password, confirmPassword: 'Other1234',
         });
         t.equal(res.statusCode, 422);
-        t.same(res.json().error.details, [{ field: 'confirmPassword', message: 'confirmPassword must match password' }]);
+        t.same(res.json().error.details, [{ field: 'confirmPassword', message: 'Confirm Password must match Password' }]);
     });
 
     await t.test('registers and requires email verification', async (t) => {

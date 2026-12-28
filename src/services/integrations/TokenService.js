@@ -47,15 +47,11 @@ const consumeRefreshToken = async (Model, token) => {
     const invalid = AppError.unauthorized('Invalid or expired refresh token', 'REFRESH_TOKEN_INVALID');
     if (!token) throw invalid;
 
-    const now = new Date();
-    const stored = await Model.findOne({ tokenHash: sha256(token) });
-    if (!stored || stored.expiresAt <= now) throw invalid;
+    const stored = await Model.findByHash(sha256(token));
+    if (!stored || stored.isExpired) throw invalid;
 
     // The filter on revokedAt makes this safe when two requests use the same token at once
-    const consumed = await Model.findOneAndUpdate(
-        { _id: stored._id, revokedAt: null },
-        { revokedAt: now }
-    );
+    const consumed = await Model.revokeIfActive(stored._id);
 
     if (!consumed) {
         await revokeAll(Model, stored.owner);
@@ -72,7 +68,7 @@ const revokeRefreshToken = async (Model, token) => {
 
 
 const revokeAll = async (Model, ownerId) => {
-    await Model.updateMany({ owner: ownerId, revokedAt: null }, { revokedAt: new Date() });
+    await Model.revokeAllFor(ownerId);
 };
 
 module.exports = { signAccessToken, issueTokenPair, consumeRefreshToken, revokeRefreshToken, revokeAll };

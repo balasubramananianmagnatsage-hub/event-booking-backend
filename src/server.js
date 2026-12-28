@@ -1,3 +1,4 @@
+require('./alias'); // @models, @services... (see jsconfig.json)
 const env = require('./config/environment');
 const buildApp = require('./app');
 const { connectDatabase, disconnectDatabase } = require('./config/database');

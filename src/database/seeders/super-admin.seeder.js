@@ -1,9 +1,12 @@
-// Creates the first super admin from SUPER_ADMIN_* in .env. Safe to run again.
-// Usage: npm run seed:admin
+// Creates the first super admin from SUPER_ADMIN_* in .env and gives it the
+// Super Admin role. Safe to run again. Run `npm run seed` for everything.
 const env = require('../../config/environment');
-const { connectDatabase, disconnectDatabase } = require('../../config/database');
 const Admin = require('../../models/Admin');
+const Role = require('../../models/Role');
+const { ROLE_SLUGS } = require('../../constants/roles');
 const { hashPassword, assertStrongPassword } = require('../../utils/password');
+const seedRoles = require('./roles.seeder');
+const runSeeder = require('./run-seeder');
 
 const seedSuperAdmin = async () => {
     const { name, email, password } = env.superAdmin;
@@ -13,9 +16,21 @@ const seedSuperAdmin = async () => {
     if (password.length < 8) throw new Error('SUPER_ADMIN_PASSWORD must be at least 8 characters');
     assertStrongPassword(password);
 
-    const existing = await Admin.findOne({ email: email.toLowerCase() });
+    let role = await Role.findBySlug(ROLE_SLUGS.SUPER_ADMIN);
+    if (!role) {
+        await seedRoles();
+        role = await Role.findBySlug(ROLE_SLUGS.SUPER_ADMIN);
+    }
+
+    const existing = await Admin.findByEmail(email);
     if (existing) {
-        console.log(`Super admin already exists: ${existing.email}`);
+        if (!existing.role) {
+            existing.role = role._id;
+            await existing.save();
+            console.log(`Super admin already exists: ${existing.email} (Super Admin role assigned)`);
+        } else {
+            console.log(`Super admin already exists: ${existing.email}`);
+        }
         return;
     }
 
@@ -23,20 +38,11 @@ const seedSuperAdmin = async () => {
         name,
         email,
         password: await hashPassword(password),
-        isSuperAdmin: true,
+        role: role._id,
     });
     console.log(`Super admin created: ${admin.email}`);
 };
 
-if (require.main === module) {
-    connectDatabase()
-        .then(seedSuperAdmin)
-        .then(() => disconnectDatabase())
-        .catch(async (err) => {
-            console.error('Seeding super admin failed:', err.message);
-            await disconnectDatabase();
-            process.exit(1);
-        });
-}
+runSeeder(module, seedSuperAdmin);
 
 module.exports = seedSuperAdmin;

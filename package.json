@@ -5,10 +5,11 @@
   "main": "src/server.js",
   "scripts": {
     "test": "tap \"test/**/*.test.js\"",
-    "start": "node src/server.js",
+    "start": "node -r ./src/alias.js src/server.js",
     "start-dev": "nodemon",
     "lint": "eslint src/**",
-    "seed:admin": "node src/database/seeders/super-admin.seeder.js"
+    "seed:admin": "node -r ./src/alias.js src/database/seeders/super-admin.seeder.js",
+    "seed": "node -r ./src/alias.js src/database/seeders/index.seeder.js"
   },
   "repository": {
     "type": "git",
@@ -54,5 +55,11 @@
     "nodemon": "^3.1.14",
     "pino-pretty": "^13.2.0",
     "tap": "^16.0.0"
+  },
+  "tap": {
+    "node-arg": [
+      "-r",
+      "./src/alias.js"
+    ]
   }
 }

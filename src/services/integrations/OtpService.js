@@ -8,7 +8,7 @@ const hashCode = (email, purpose, code) => sha256(`${email}:${purpose}:${code}`)
 // Creates a new code for this email and purpose, replacing any earlier one.
 // Throws a 429 AppError when the previous code was sent too recently.
 const issue = async (email, purpose) => {
-    const existing = await Otp.findOne({ email, purpose }).lean();
+    const existing = await Otp.findPending(email, purpose).lean();
     if (existing) {
         const elapsedSeconds = (Date.now() - existing.updatedAt.getTime()) / 1000;
         const waitSeconds = Math.ceil(env.otp.resendCooldownSeconds - elapsedSeconds);
@@ -38,9 +38,9 @@ const issue = async (email, purpose) => {
 
 // Checks a code and deletes it once used. Each wrong guess counts towards the attempt limit.
 const verify = async (email, purpose, code) => {
-    const otp = await Otp.findOne({ email, purpose });
+    const otp = await Otp.findPending(email, purpose);
 
-    if (!otp || otp.expiresAt <= new Date()) {
+    if (!otp || otp.isExpired) {
         throw AppError.badRequest('Invalid or expired OTP', 'OTP_INVALID');
     }
 

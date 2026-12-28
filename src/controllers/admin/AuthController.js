@@ -17,7 +17,7 @@ const logout = async (request, reply) => {
     return success(reply, { message: 'Logged out successfully' });
 };
 
-// TODO: populate `role` once the Role model is implemented
+// request.admin already has its role loaded by the auth hook
 const me = async (request, reply) => success(reply, { data: { admin: request.admin } });
 
 const forgotPassword = async (request, reply) => {

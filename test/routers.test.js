@@ -26,10 +26,10 @@ test('Validation lists every invalid field', async (t) => {
     const response = await app.inject({ method: 'POST', url: '/api/v1/_o/auth/register', payload: {} });
     t.equal(response.statusCode, 422);
     t.same(response.json().error.details, [
-        { field: 'name', message: 'name is required' },
-        { field: 'email', message: 'email is required' },
-        { field: 'mobile', message: 'mobile is required' },
-        { field: 'password', message: 'password is required' },
-        { field: 'confirmPassword', message: 'confirmPassword is required' },
+        { field: 'name', message: 'Name is required' },
+        { field: 'email', message: 'Email is required' },
+        { field: 'mobile', message: 'Mobile is required' },
+        { field: 'password', message: 'Password is required' },
+        { field: 'confirmPassword', message: 'Confirm Password is required' },
     ]);
 });

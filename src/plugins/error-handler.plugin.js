@@ -28,13 +28,29 @@ module.exports = fp(async (fastify) => {
             return sendError(reply, 422, 'Validation failed', 'VALIDATION_ERROR', details);
         }
 
+        // Mongoose schema validation, e.g. from BaseModel.updateByIdOrFail
+        if (error.name === 'ValidationError' && error.errors) {
+            const details = Object.values(error.errors).map((e) => ({ field: e.path, message: e.message }));
+            return sendError(reply, 422, 'Validation failed', 'VALIDATION_ERROR', details);
+        }
+
+        // A value of the wrong type for its field, e.g. "abc" as an ObjectId
+        if (error.name === 'CastError') {
+            return sendError(reply, 400, `Invalid ${error.path}`, 'INVALID_VALUE');
+        }
+
         // Unique index violation that slipped past an explicit check
         if (error.code === 11000) {
             const field = Object.keys(error.keyValue || {})[0];
             return sendError(reply, 409, field ? `${field} already exists` : 'Duplicate value', 'DUPLICATE');
         }
 
-        // Fastify and plugin errors such as malformed JSON (400) or rate limiting (429)
+        // Too many requests from this IP (config/rate-limit.js)
+        if (error.statusCode === 429) {
+            return sendError(reply, 429, error.message, 'RATE_LIMITED');
+        }
+
+        // Fastify and plugin errors such as malformed JSON (400)
         if (error.statusCode && error.statusCode < 500) {
             return sendError(reply, error.statusCode, error.message, error.code || 'REQUEST_ERROR');
         }
